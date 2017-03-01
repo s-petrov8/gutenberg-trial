@@ -17,11 +17,9 @@ export default class TextBlockForm extends Component {
 		if ( acceptedBlockTypes.indexOf( block.blockType ) === -1 ) {
 			return;
 		}
-
 		const { block: { children }, remove, setChildren } = this.props;
-		setChildren( children.concat( block.children ) );
 		remove( index );
-		setTimeout( () => this.editable.appendContent( serialize( block.children ) ) );
+		setTimeout( () => setChildren( children.concat( block.children ) ) );
 	}
 
 	bindEditable = ( ref ) => {
@@ -57,7 +55,7 @@ export default class TextBlockForm extends Component {
 			<div className="text-block__form" style={ style }>
 				<EditableComponent
 					ref={ this.bindEditable }
-					initialContent={ serialize( children ) }
+					content={ serialize( children ) }
 					moveUp={ moveUp }
 					moveDown={ moveDown }
 					splitValue={ splitValue }
