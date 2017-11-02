@@ -17,7 +17,7 @@ import { focus, keycodes } from '@wordpress/utils';
 import './style.scss';
 import Inserter from '../../inserter';
 import BlockToolbar from '../../block-toolbar';
-import { hasEditorUndo, hasEditorRedo } from '../../selectors';
+import { hasEditorUndo, hasEditorRedo, isFeatureActive } from '../../selectors';
 
 /**
  * Module Constants
@@ -61,7 +61,7 @@ class HeaderToolbar extends Component {
 	}
 
 	render() {
-		const { hasUndo, hasRedo, undo, redo } = this.props;
+		const { hasUndo, hasRedo, hasFixedToolbar, undo, redo } = this.props;
 		return (
 			<NavigableMenu
 				className="editor-header-toolbar"
@@ -90,9 +90,11 @@ class HeaderToolbar extends Component {
 					label={ __( 'Redo' ) }
 					disabled={ ! hasRedo }
 					onClick={ redo } />
-				<div className="editor-header-toolbar__block-toolbar">
-					<BlockToolbar />
-				</div>
+				{ hasFixedToolbar && (
+					<div className="editor-header-toolbar__block-toolbar">
+						<BlockToolbar />
+					</div>
+				) }
 			</NavigableMenu>
 		);
 	}
@@ -102,6 +104,7 @@ export default connect(
 	( state ) => ( {
 		hasUndo: hasEditorUndo( state ),
 		hasRedo: hasEditorRedo( state ),
+		hasFixedToolbar: isFeatureActive( state, 'fixedToolbar' ),
 	} ),
 	( dispatch ) => ( {
 		undo: () => dispatch( { type: 'UNDO' } ),
