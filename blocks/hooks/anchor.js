@@ -6,12 +6,12 @@ import { assign } from 'lodash';
 /**
  * WordPress dependencies
  */
-import { cloneElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 /**
  * Internal dependencies
  */
+import { extendElement } from './utils';
 import { hasBlockSupport } from '../api';
 import InspectorControls from '../inspector-controls';
 
@@ -55,8 +55,8 @@ export function addAttribute( settings ) {
  */
 export function addInspectorControl( element, props ) {
 	if ( hasBlockSupport( props.name, 'anchor' ) && props.focus ) {
-		element = [
-			cloneElement( element, { key: 'edit' } ),
+		element = extendElement(
+			element,
 			<InspectorControls key="inspector">
 				<InspectorControls.TextControl
 					label={ __( 'HTML Anchor' ) }
@@ -70,7 +70,7 @@ export function addInspectorControl( element, props ) {
 						} );
 					} } />
 			</InspectorControls>,
-		];
+		);
 	}
 
 	return element;
