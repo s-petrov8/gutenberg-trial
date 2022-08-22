@@ -3,7 +3,7 @@
 		"name": "core/pullquote",
 		"isValid": true,
 		"attributes": {
-			"value": "<p>Testing pullquote block...</p>",
+			"value": "Testing pullquote block...",
 			"citation": "...with a caption"
 		},
 		"innerBlocks": []
