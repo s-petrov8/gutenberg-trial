@@ -4,7 +4,7 @@
 		"isValid": true,
 		"attributes": {
 			"autoplay": false,
-			"caption": "",
+			"caption": "My video",
 			"controls": true,
 			"loop": false,
 			"muted": false,
