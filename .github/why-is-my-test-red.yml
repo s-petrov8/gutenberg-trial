@@ -1,0 +1,26 @@
+# Tells the failure analyser where this project's builds, tests and app logs are.
+# The analyser reads this file at the failing build's test commit.
+
+# The workflow file, under .github/workflows/, whose runs are the builds.
+test_workflow: trial-suite.yml
+
+# Each part of a build uploads one artifact named this prefix and the part's number.
+artifact_prefix: evidence-run-
+
+# The files that make up the test code, as git pathspecs from the repo root.
+test_paths:
+    - test/e2e/**
+    - packages/e2e-tests/**
+    - packages/e2e-test-utils-playwright/**
+    - packages/scripts/config/playwright.config.js
+    - packages/scripts/config/playwright/**
+    - .wp-env.test.json
+    - .github/workflows/trial-suite.yml
+    - .github/why-is-my-test-red.yml
+
+# App logs inside each artifact.
+logs:
+    - path: app-logs/wordpress.log
+      about: The WordPress container's output, the web server's access lines and PHP errors, each line starting with its time in UTC
+    - path: app-logs/mysql.log
+      about: The database container's output, each line starting with its time in UTC
