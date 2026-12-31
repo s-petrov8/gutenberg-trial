@@ -1,26 +1,12 @@
 import clsx from 'clsx';
-import type { CSSProperties, ElementType, ReactNode } from 'react';
-import parse, {
-	attributesToProps,
-	domToReact,
+import parse, { attributesToProps, domToReact } from 'html-react-parser';
+import type {
+	DOMNode,
 	Element,
-	type DOMNode,
-	type HTMLReactParserOptions,
+	HTMLReactParserOptions,
 } from 'html-react-parser';
 import { safeHTML } from '@wordpress/dom';
-
-interface HtmlRendererProps {
-	/**
-	 * Props to merge with each top-level element. `className` and `style`
-	 * are merged with the parsed HTML attributes.
-	 */
-	wrapperProps?: Record< string, unknown > & {
-		className?: string;
-		style?: CSSProperties;
-	};
-	/** The HTML content to render. */
-	html?: string;
-}
+import type { HtmlRendererProps } from './types';
 
 /**
  * Renders HTML content as React elements with optional wrapper props.
@@ -34,35 +20,34 @@ interface HtmlRendererProps {
 const HtmlRenderer = ( {
 	wrapperProps = {},
 	html = '',
-}: HtmlRendererProps ): ReactNode => {
+}: HtmlRendererProps ) => {
 	const options: HTMLReactParserOptions = {
 		replace: ( domNode ) => {
-			if (
-				! ( domNode instanceof Element ) ||
-				domNode.type !== 'tag' ||
-				domNode.parent
-			) {
-				return;
+			if ( domNode.type === 'tag' && 'name' in domNode ) {
+				const { name, attribs, parent, children } = domNode as Element;
+				const parsedProps = attributesToProps( attribs || {} );
+				const TagName = name as React.ElementType;
+				if ( ! parent ) {
+					const mergedProps = {
+						...parsedProps,
+						...wrapperProps,
+						className: clsx(
+							parsedProps.className,
+							wrapperProps.className
+						),
+						style: {
+							...( parsedProps.style || {} ),
+							...( wrapperProps.style || {} ),
+						},
+					};
+					return (
+						<TagName { ...mergedProps }>
+							{ domToReact( children as DOMNode[], options ) }
+						</TagName>
+					);
+				}
 			}
-			const parsedProps = attributesToProps( domNode.attribs || {} );
-			const TagName = domNode.name as ElementType;
-			const mergedProps = {
-				...parsedProps,
-				...wrapperProps,
-				className: clsx(
-					parsedProps.className,
-					wrapperProps.className
-				),
-				style: {
-					...( ( parsedProps.style as CSSProperties ) || {} ),
-					...( wrapperProps.style || {} ),
-				},
-			};
-			return (
-				<TagName { ...mergedProps }>
-					{ domToReact( domNode.children as DOMNode[], options ) }
-				</TagName>
-			);
+			return undefined;
 		},
 	};
 
