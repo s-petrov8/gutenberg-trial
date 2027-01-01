@@ -30,11 +30,12 @@ jobs:
         permissions:
             actions: read
             contents: read
-        uses: s-petrov8/why-is-my-test-red/.github/workflows/analyse.yml@v0.4.0
+        uses: s-petrov8/why-is-my-test-red/.github/workflows/analyse.yml@bb160e3698d01d28a95d261ad8cf6fe54cded031
         with:
             run_id: ${{ inputs.run_id || format('{0}', github.event.workflow_run.id) }}
             model: ${{ vars.ANALYSER_MODEL }}
             base_url: ${{ vars.ANALYSER_BASE_URL }}
+            agent_log: true
         secrets:
             api_key: ${{ vars.ANALYSER_BASE_URL != '' && secrets.ANTHROPIC_API_KEY || '' }}
             oauth_token: ${{ vars.ANALYSER_BASE_URL == '' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
