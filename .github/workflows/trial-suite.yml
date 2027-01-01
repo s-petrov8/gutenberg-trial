@@ -1,0 +1,135 @@
+# Runs Gutenberg's browser tests on the pushed commit, split over jobs as in Gutenberg's own
+# CI, and uploads the evidence the failure analyser reads, one artifact per job.
+#
+# Variables:
+#   WP_CORE  the WordPress commit to test with, 40 characters. Gutenberg's own CI takes the
+#            newest one, which old versions can't be tested with.
+#   PARTS    optional, a JSON list of the parts to run. 1 to 8 are the split suite, 9 is the
+#            site editor suite on the extensible site editor. Default: 1 to 8.
+name: Trial suite
+
+on:
+    push:
+        branches: ['replay-*']
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        name: Build
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            - uses: ./.github/setup-node
+
+            - name: Npm build
+              run: npm run build
+
+            # A cache, not an artifact, so the analyser doesn't download it as evidence.
+            - name: Keep the build output for the test jobs
+              uses: actions/cache/save@v4
+              with:
+                  key: build-output-${{ github.run_id }}-${{ github.run_attempt }}
+                  path: &build-output |
+                      build
+                      packages/*/build
+                      packages/*/build-module
+                      packages/*/build-style
+                      packages/*/build-types
+                      packages/*/build-wp
+                      packages/*/src/library/*.tsx
+                      packages/*/src/library/index.ts
+                      packages/*/src/worker-code.ts
+                      packages/block-serialization-spec-parser/parser.js
+                      packages/block-serialization-spec-parser/parser.php
+
+    suite:
+        name: Playwright - ${{ matrix.part }}
+        runs-on: ubuntu-24.04
+        needs: build
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                part: ${{ fromJSON(vars.PARTS || '[1, 2, 3, 4, 5, 6, 7, 8]') }}
+        env:
+            WP_CORE: ${{ vars.WP_CORE }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            - uses: ./.github/setup-node
+
+            - name: Fetch the build output
+              uses: actions/cache/restore@v4
+              with:
+                  key: build-output-${{ github.run_id }}-${{ github.run_attempt }}
+                  restore-keys: build-output-${{ github.run_id }}-
+                  fail-on-cache-miss: true
+                  path: *build-output
+
+            - name: Install Playwright browsers
+              uses: ./.github/setup-playwright
+              with:
+                  workspace: '@wordpress/e2e-tests-playwright'
+                  browsers: ${{ matrix.part == 9 && 'chromium' || 'chromium firefox webkit' }}
+
+            # One site, so one test runs at a time and the app log can be matched to the tests.
+            - name: Install WordPress and start one server
+              run: |
+                  [[ "$WP_CORE" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The variable WP_CORE must be a full commit id"; exit 1; }
+                  urls=$( WP_ENV_CORE="WordPress/WordPress#$WP_CORE" test/e2e/wp-env-instances.sh 1 )
+                  echo "WP_BASE_URLS=$urls" >> "$GITHUB_ENV"
+
+            - name: Check the WordPress version
+              run: |
+                  found=$( find "$HOME" -maxdepth 5 -type d -name WordPress -path '*wp-env*' -exec git -c safe.directory='*' -C {} rev-parse HEAD \; 2>/dev/null | sort -u )
+                  echo "WordPress commit: ${found:-not found}"
+                  [[ "$found" == "$WP_CORE" ]] || { echo "::error::Expected WordPress $WP_CORE"; exit 1; }
+
+            - name: Run the tests
+              env:
+                  PART: ${{ matrix.part }}
+                  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+                  WP_ARTIFACTS_PATH: ${{ github.workspace }}/evidence/artifacts
+                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/evidence/results.json
+                  PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/evidence/playwright-report
+                  PLAYWRIGHT_HTML_OPEN: never
+              run: |
+                  if [[ "$PART" == 9 ]]; then
+                      args=( test:e2e:site-editor-v2 -- )
+                  else
+                      args=( test:e2e -- "--shard=$PART/8" --fully-parallel )
+                  fi
+                  xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" -- \
+                      npm run --workspace @wordpress/e2e-tests-playwright "${args[@]}" --reporter=line,json,html
+
+            - name: Save the app logs
+              if: ${{ !cancelled() }}
+              run: |
+                  mkdir -p evidence/app-logs
+                  for service in wordpress mysql; do
+                      name=$( docker ps -a --format '{{.Names}}' | grep -E -- "-$service-[0-9]+$" | head -1 || true )
+                      [[ -n "$name" ]] || { echo "::warning::No $service container"; continue; }
+                      docker logs --timestamps "$name" > "evidence/app-logs/$service.log" 2>&1
+                  done
+                  wc -l evidence/app-logs/* || true
+
+            - name: Upload evidence
+              if: ${{ !cancelled() }}
+              uses: s-petrov8/why-is-my-test-red/.github/actions/upload-evidence@v0.4.0
+              with:
+                  app-repo: ${{ github.server_url }}/${{ github.repository }}
+                  app-ref: ${{ github.ref_name }}
+                  app-sha: ${{ github.sha }}
+                  run: ${{ matrix.part }}
+                  json-report: evidence/results.json
+                  html-report: evidence/playwright-report
+                  test-results: evidence/artifacts/test-results
+                  app-logs: evidence/app-logs
