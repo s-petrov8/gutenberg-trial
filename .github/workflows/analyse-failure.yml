@@ -1,19 +1,7 @@
-# Runs the failure analyser from why-is-my-test-red/playwright, pinned to a release, on a
-# failed build of the suite.
-#
-# Secrets, one per provider:
-#   CLAUDE_CODE_OAUTH_TOKEN  Claude subscription token, used when ANALYSER_BASE_URL is empty
-#   ANTHROPIC_API_KEY        key for the endpoint in ANALYSER_BASE_URL, used when that is set
-# Variables, all optional:
-#   ANALYSER_MODEL      model passed to --model, default sonnet
-#   ANALYSER_BASE_URL   Anthropic-compatible endpoint, default Anthropic's own
-#   ANALYSE_ON_FAILURE  'false' stops the automatic run after a failed build
+# Tries the speed fixes of why-is-my-test-red/playwright on one failed build of the suite.
 name: Analyse failure
 
 on:
-    workflow_run:
-        workflows: [Trial suite]
-        types: [completed]
     workflow_dispatch:
         inputs:
             run_id:
@@ -24,17 +12,16 @@ permissions: {}
 
 jobs:
     analyse:
-        if: >-
-            github.event_name == 'workflow_dispatch' ||
-            (github.event.workflow_run.conclusion == 'failure' && vars.ANALYSE_ON_FAILURE != 'false')
+        name: analyse
+        runs-on: ubuntu-24.04
+        timeout-minutes: 60
         permissions:
             actions: read
             contents: read
-        uses: why-is-my-test-red/playwright/.github/workflows/analyse.yml@v0.4.0
-        with:
-            run_id: ${{ inputs.run_id || format('{0}', github.event.workflow_run.id) }}
-            model: ${{ vars.ANALYSER_MODEL }}
-            base_url: ${{ vars.ANALYSER_BASE_URL }}
-        secrets:
-            api_key: ${{ vars.ANALYSER_BASE_URL != '' && secrets.ANTHROPIC_API_KEY || '' }}
-            oauth_token: ${{ vars.ANALYSER_BASE_URL == '' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+        steps:
+            - uses: why-is-my-test-red/playwright@e007382c5c01c3607f721218b82e742bd212cd1c
+              with:
+                  oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+                  run_id: ${{ inputs.run_id }}
+                  model: ${{ vars.ANALYSER_MODEL }}
+                  agent_log: true
